@@ -11,7 +11,7 @@ Prepared for:
 
 A real-time chat app. One laptop runs the server; every phone on the same Wi-Fi opens the chat in its browser. Nothing has to be installed on the phones.
 
-**Features**
+**Features:**
 - One-to-one chats, with a separate chat log per person
 - Two application-layer protocols (the user chooses one on the login screen):
   - **A: Socket.IO** over a WebSocket. The server pushes messages instantly.
@@ -63,17 +63,21 @@ The server prints two addresses, for example:
   Metrics: http://192.168.1.5:5000/metrics
 
 
-- Connect every phone to the **same Wi-Fi or hotspot** as the laptop.
-- On each phone open the **Chat** address, type a username and password, pick a protocol,
+1. Connect every phone to the **same Wi-Fi or hotspot** as the laptop.
+2. On each phone open the **Chat** address, type a username and password, pick a protocol,
   and press **Register** (the first time) or **Log in**.
-- Open the **Metrics** address on the laptop to watch connections and traffic live.
+3. Open the **Metrics** address on the laptop to watch connections and traffic live.
 - If a phone can't open the page: allow Python through the laptop's firewall
   (Windows asks the first time; choose "Private networks"), and make sure the hotspot
   doesn't block devices from reaching each other ("client isolation").
 
 ## How to test:
 
-python -m pytest tests -v          # automated server tests (uses a temporary database)
-python tools/benchmark.py          # performance numbers (server must be running)
+python -m pytest tests -v          
+  - automated server tests (uses a temporary database)
+python tools/benchmark.py          
+  - performance numbers (server must be running)
+
+## Resetting the system:
 
 To start with an empty database: stop the server and delete `server/messages.db`.
