@@ -59,8 +59,8 @@ python server/app.py
 The server prints two addresses, for example:
 
 
-  Chat:    http://192.168.1.5:5000
-  Metrics: http://192.168.1.5:5000/metrics
+  - Chat:    http://192.168.1.5:5000
+  - Metrics: http://192.168.1.5:5000/metrics
 
 
 1. Connect every phone to the **same Wi-Fi or hotspot** as the laptop.
