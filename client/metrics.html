@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Server metrics</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 24px 16px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }
+    .card { border: 1px solid #dde2ea; border-radius: 12px; padding: 16px; }
+    .card b { display: block; font-size: 32px; }
+  </style>
+</head>
+<body>
+  <h1>Server metrics</h1>
+  <div class="cards">
+    <div class="card">Active connections<b id="connections">-</b></div>
+    <div class="card">Messages / s<b id="messages_per_s">-</b></div>
+    <div class="card">Message bytes / s<b id="bytes_per_s">-</b></div>
+    <div class="card">Total messages<b id="total_messages">-</b></div>
+  </div>
+  <p>Socket.IO: <span id="socketio">-</span> · HTTP polling: <span id="http">-</span></p>
+  <p id="state">connecting...</p>
+
+  <script>
+    // Ask the server once a second. Each value's name matches an element id above.
+    async function refresh() {
+      try {
+        const data = await (await fetch("/api/metrics")).json();
+        for (const [name, value] of Object.entries(data))
+          document.getElementById(name).textContent = Number(value.toFixed(1));
+        document.getElementById("state").textContent = "live (rates averaged over 5 s)";
+      } catch (e) {
+        document.getElementById("state").textContent = "server not reachable";
+      }
+      setTimeout(refresh, 1000);
+    }
+    refresh();
+  </script>
+</body>
+</html>
