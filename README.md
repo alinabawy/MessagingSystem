@@ -111,14 +111,51 @@ tools/
       - Metric 1: latency of Protocol A vs B; Metric 2: scalability with 2, 10, 20 and 50 clients at once; Metric 3: group chat delivery time for 3, 5 and 10 members vs one-to-one
       - Also counts lost messages
 
-docs/
-  - DESIGN.md / Design_Document.pdf
-      - The design document (Markdown source and PDF for submission): architecture, network and transport layers, both protocols' message formats, reliability, the two extra features, metrics and performance results
 
 Project root
   - requirements.txt: the Python libraries to install (Flask, Flask-SocketIO, python-socketio client for the benchmark, pytest)
   - README.md: features, folder structure, how to run, connect phones and test
   - .gitignore: keeps .venv, cache files and messages.db out of the repository
+
+
+## Application-layer protocols
+
+Both protocols use TCP (port 5000) and the same UTF-8 JSON message. The user picks A or B at login; both call the same send_message(), so A and B users can chat.
+
+**Message fields** (example: `{"id": 42, "sender": "alice", "to_user": "bob", "to_group": null, "body": "hi", "client_id": "171-0.42", "created_at": 1734160000.5}`)
+
+| Field | Meaning |
+|---|---|
+| id | Set by the server, +1 per message. Order, catch-up ("after N") and no duplicates on screen |
+| sender | Author, taken from the login cookie |
+| to_user / to_group | Recipient username OR group id (the other is null) |
+| body | Text exactly as typed |
+| client_id | Random id from the sender; a re-send reuses it, so the server stores it once |
+| created_at | Server time (Unix seconds) |
+
+**Rules (both):** must be logged in (signed session cookie, otherwise refused / 401) · server replies only after saving, until then the message waits in the outbox and is retried every 2 s or on reconnect (no loss) · after being offline the client asks for every message after its lastId · errors come back as `{"error": "..."}`
+
+### Protocol A: Socket.IO (push)
+  - client -> server `sync` lastId -> reply: all messages with id > lastId (sent on every connect/reconnect)
+  - client -> server `send` `{client_id, to_user|to_group, body}` -> reply (ack): `{message}` or `{error}`
+  - server -> client `message` {message} -> pushed instantly to every device of each recipient (one room per user)
+  - Heartbeat every 5 s (5 s timeout): a dead client is dropped within ~10 s, others are not affected
+
+### Protocol B: HTTP + JSON polling (pull)
+  - `POST /api/messages` `{client_id, to_user|to_group, body}` -> `200 {message}` / `400 {error}` / `401`
+  - `GET /api/messages?after=N` -> `200 {messages: [all with id > N]}`, polled every 0.5 s (this also does the catch-up)
+  - A failed request = offline; the client just tries again on the next poll
+
+### Difference
+
+| | A: Socket.IO | B: HTTP polling |
+|---|---|---|
+| Connection | 1 open WebSocket | New request every 0.5 s |
+| Delivery | Server pushes | Client asks |
+| Latency (benchmark) | ~9 ms | ~265 ms (max ~0.5 s) |
+| Idle cost | Heartbeat every 5 s | 2 requests/s per client |
+| Offline detection | Heartbeat (~10 s) | Next failed request |
+
 
 ## Additional functionality
 
