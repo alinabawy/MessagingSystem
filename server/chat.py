@@ -1,51 +1,122 @@
-# chat.py - shared by both protocols: saving and delivering messages, live stats.
-import time
+"""
+chat.py - The chat rules, shared by BOTH application-layer protocols.
 
-from flask_socketio import SocketIO
+Nothing in here knows about HTTP or Socket.IO. The two protocol files
+(protocol_http.py and protocol_socketio.py) only translate their own
+message format into calls to these functions.
+"""
 
-import database as db
+import secrets
 
-MAX_LENGTH = 2000  # characters per message
+from werkzeug.security import check_password_hash, generate_password_hash
 
-socketio = SocketIO()  # app.py attaches it to the Flask app
+import database
+import metrics
 
-# Who is connected right now; app.py reads this for the metrics page.
-stats = {
-    "sockets": {},    # Socket.IO connection id -> username
-    "http_seen": {},  # username -> time of their last HTTP poll
-}
+# Functions to call whenever a NEW message is stored.
+# protocol_socketio.py adds a function here that pushes the message to
+# connected sockets. (HTTP clients don't need it: they poll.)
+new_message_listeners = []
 
+
+# ---------------------------------------------------------------- accounts
+
+def register(username, password):
+    """Returns an error string, or None on success."""
+    username = (username or "").strip()
+    if not username or not password:
+        return "Username and password are required."
+    if len(username) > 30:
+        return "Username is too long."
+    # Passwords are never stored in plain text, only a salted hash.
+    if not database.create_user(username, generate_password_hash(password)):
+        return "Username already taken."
+    return None
+
+
+def login(username, password):
+    """Returns a session token, or None if the username/password is wrong."""
+    username = (username or "").strip()
+    stored_hash = database.get_password_hash(username)
+    if stored_hash is None or not check_password_hash(stored_hash, password or ""):
+        return None
+    token = secrets.token_hex(16)  # random, unguessable
+    database.save_session(token, username)
+    return token
+
+
+def user_for_token(token):
+    return database.user_for_token(token) if token else None
+
+
+# ---------------------------------------------------------------- groups
+
+def create_group(creator, name, members):
+    """Returns (group, error)."""
+    name = (name or "").strip()
+    all_users = set(database.list_users())
+    members = sorted(set(members or []) | {creator})
+    if not name:
+        return None, "Group name is required."
+    if len(members) < 3:
+        return None, "A group needs at least 3 members (including you)."
+    unknown = [m for m in members if m not in all_users]
+    if unknown:
+        return None, "Unknown users: " + ", ".join(unknown)
+
+    group_id = database.create_group(name, members)
+    # A first "system" message tells every member that the group exists.
+    # It travels through the normal message path, so offline members
+    # get it too when they come back.
+    send_message(creator, {"to_group": group_id,
+                           "body": f"{creator} created the group",
+                           "client_id": f"group-created-{group_id}"})
+    return {"id": group_id, "name": name, "members": members}, None
+
+
+# ---------------------------------------------------------------- messages
 
 def send_message(sender, data):
-    """Check, store and push one message. Returns (message, error)."""
-    if not isinstance(data, dict):
-        return None, "Invalid message."
-    body, client_id = data.get("body"), data.get("client_id")
-    to_user, to_group = data.get("to_user"), data.get("to_group")
+    """
+    Validate and store a message sent by `sender`.
+    data = {"to_user": "bob"} or {"to_group": 3}, plus "body" and "client_id".
+    Returns (message, error).
+    """
+    body = data.get("body")
+    client_id = str(data.get("client_id") or "")
+    to_user = data.get("to_user")
+    to_group = data.get("to_group")
 
-    if not isinstance(body, str) or not body.strip() or len(body) > MAX_LENGTH:
-        return None, f"A message needs 1 to {MAX_LENGTH} characters."
-    if not isinstance(client_id, str) or not client_id:
-        return None, "Missing client_id."
-
-    # A message goes to one group or to one user, never both.
+    # The body is kept EXACTLY as typed (no strip), so \n, \t, quotes and
+    # Arabic text arrive unchanged.
+    if not isinstance(body, str) or not body.strip():
+        return None, "Message is empty."
+    if not client_id:
+        return None, "client_id is required."
     if to_group is not None:
-        members = db.group_members(to_group)
-        if sender not in members:
-            return None, "You are not in this group."
-        to_user, receivers = None, members
-    else:
-        if not db.query("SELECT 1 FROM users WHERE username = ?", (to_user,)):
-            return None, "No such user."
-        receivers = {sender, to_user}
+        if sender not in database.group_members(to_group):
+            return None, "You are not a member of this group."
+        to_user = None
+    elif to_user not in database.list_users():
+        return None, "Unknown recipient."
 
-    # (sender, client_id) is unique, so a resent message is ignored, not stored twice.
-    db.query("INSERT OR IGNORE INTO messages (sender, to_user, to_group, body, client_id, created_at) "
-             "VALUES (?, ?, ?, ?, ?, ?)", (sender, to_user, to_group, body, client_id, time.time()))
-    message = db.query("SELECT * FROM messages WHERE sender = ? AND client_id = ?", (sender, client_id))[0]
+    message, is_new = database.save_message(sender, to_user, to_group, body, client_id)
 
-    # Push to Socket.IO users (each has a room with their name). HTTP users get it
-    # on their next poll, and offline users when they reconnect.
-    for username in receivers:
-        socketio.emit("message", message, to=username)
+    if is_new:
+        metrics.count_message(body)
+        for listener in new_message_listeners:
+            listener(message)
+    # If it is NOT new, the client re-sent a message we already have
+    # (e.g. the first reply was lost). We just confirm it again.
     return message, None
+
+
+def recipients_of(message):
+    """Every username that should see this message (sender included)."""
+    if message["to_group"] is not None:
+        return database.group_members(message["to_group"])
+    return list({message["sender"], message["to_user"]})
+
+
+def messages_for(username, after_id):
+    return database.messages_for(username, after_id)
