@@ -1,7 +1,4 @@
-flask
-flask-socketio
-simple-websocket
-requests
-websocket-client
-python-socketio[client]
-pytest
+flask>=3.0
+flask-socketio>=5.4
+python-socketio[client]>=5.11   # client part is only used by tools/benchmark.py
+pytest>=8.0                     # only used by tests/
