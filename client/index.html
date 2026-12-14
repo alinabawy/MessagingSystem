@@ -1,1 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!-- use the phone's real width instead of a zoomed-out desktop page -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Messaging System</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Screen 1: register or log in -->
+  <main id="login-screen">
+    <h1>Messaging System</h1>
+    <input id="username" placeholder="Username" autocomplete="username" autocapitalize="none">
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+    <label for="protocol">Protocol</label>
+    <select id="protocol">
+      <option value="socketio">A: Socket.IO</option>
+      <option value="http">B: HTTP polling</option>
+    </select>
+    <button id="login-btn">Log in</button>
+    <button id="register-btn" class="secondary">Register</button>
+    <p id="login-error"></p>
+  </main>
 
+  <!-- Screen 2: the chat (app.js shows it after login) -->
+  <main id="chat-screen" hidden>
+    <header>
+      <button id="back-btn" aria-label="Back">&#8592;</button>
+      <div class="heading">
+        <h2 id="title">Chats</h2>
+        <small><span id="protocol-name"></span> · <span id="status">connecting</span></small>
+      </div>
+      <button id="new-group-btn">New group</button>
+      <button id="logout-btn">Log out</button>
+    </header>
+    <ul id="chat-list"></ul>
+    <section id="conversation">
+      <div id="messages"></div>
+      <div class="composer">
+        <input id="message-input" placeholder="Type a message" autocomplete="off">
+        <button id="send-btn">Send</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- order matters: the library, then the protocols, then the app that uses them -->
+  <script src="vendor/socket.io.min.js"></script>
+  <script src="protocols.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
