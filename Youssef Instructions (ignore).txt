@@ -1,0 +1,22 @@
+## FIRST-TIME RUNNING ON A PC: 
+
+1. python -m venv .venv
+2. pip install -r requirements.txt
+
+## HOW TO RUN:
+ 
+--> PART 1
+1. open a terminal in MessagingSystem folder
+2. run this command: (.venv\Scripts\activate)
+3. start the server: (python server/app.py)
+
+--> PART 2
+1. click windows key
+2. type windows powershell
+3. right click and run as administator
+4. run: (ipconfig)
+5. the terminal prints: 
+	Wireless LAN adapter Wi-Fi:
+	IPv4 Address. . . . . . . . . . . : 172.20.10.2 
+6. open  http://[THATADDRESS]:5000 on every phone.
+	example: http://172.20.10.2:5000

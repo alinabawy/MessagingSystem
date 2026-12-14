@@ -1,10 +1,10 @@
 # database.py - SQLite storage. Users, groups and messages survive a server restart.
-import os
-import sqlite3
-import threading
+import os # builds the file path.
+import sqlite3 # python's built-in SQLite database
+import threading # gives us a lock.
 
 DB_FILE = os.environ.get("MESSAGING_DB", os.path.join(os.path.dirname(__file__), "messages.db"))
-lock = threading.Lock()  # only one thread writes to the file at a time
+lock = threading.Lock()  # only one thread writes to the file at a time //SQLite allows only one writer at a time, so the lock makes threads take turns and stops "database is locked" errors.
 
 
 def query(sql, args=()):
