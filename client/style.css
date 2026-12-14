@@ -1,49 +1,35 @@
-/* style.css - phone first; wider screens show the list and the chat side by side */
-* { box-sizing: border-box; margin: 0; padding: 0; }
-[hidden] { display: none !important; } /* otherwise "display: flex" would override hidden */
-body { font-family: system-ui, sans-serif; background: #eef1f5; color: #1c2330; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: sans-serif; background: #f2f2f2; }
+[hidden] { display: none !important; }
+button { padding: 8px 14px; border: 0; border-radius: 6px; background: #2563eb; color: white; font-size: 15px; }
+input, select, textarea { width: 100%; padding: 10px; font-size: 16px; }
 
-/* 16px text stops iPhones from zooming in when an input is tapped */
-input, select, button { font-size: 16px; padding: 10px 12px; border-radius: 8px; border: 1px solid #c8cfda; }
-button { background: #2563eb; border-color: #2563eb; color: white; cursor: pointer; }
-button.secondary { background: white; color: #2563eb; }
+#login-screen { max-width: 350px; margin: 40px auto; display: flex; flex-direction: column; gap: 10px; padding: 10px; }
+#login-error { color: red; }
 
-#login-screen { display: flex; flex-direction: column; gap: 10px; max-width: 360px; margin: 0 auto; padding: 48px 16px; }
-#login-error { color: #c62828; }
-
-/* dvh = the visible height, so the browser's toolbar doesn't cover the text box */
-#chat-screen { display: grid; grid-template-rows: auto 1fr; height: 100dvh; background: white; }
-header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #dde2ea; }
-header button { padding: 6px 10px; font-size: 14px; }
-.heading { flex: 1; min-width: 0; }
-h2 { font-size: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#status.online { color: #15803d; }
-#status.offline { color: #c62828; }
-
-#chat-list { list-style: none; overflow-y: auto; }
-#chat-list li { padding: 16px; border-bottom: 1px solid #eef1f5; cursor: pointer; }
-#chat-list li.active { background: #e3ecfd; }
-#conversation { display: flex; flex-direction: column; min-height: 0; background: #eef1f5; }
-#messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; }
-.msg { align-self: flex-start; max-width: 80%; padding: 8px 12px; border-radius: 12px; background: white;
-       white-space: pre-wrap; overflow-wrap: anywhere; }
-.msg.mine { align-self: flex-end; background: #d6e4ff; }
-.msg.pending { opacity: 0.5; } /* not yet confirmed by the server */
-.meta { font-size: 12px; color: #667085; }
+#chat-screen { height: 100dvh; display: flex; flex-direction: column; }
+header { display: flex; align-items: center; gap: 8px; padding: 8px; background: #1e3a8a; color: white; }
+#title { flex: 1; }
+.online { color: lightgreen; }
+.offline { color: salmon; }
+.layout { flex: 1; display: flex; min-height: 0; }
+aside { width: 250px; background: white; padding: 8px; overflow-y: auto; }
+#chat-list { list-style: none; padding: 0; }
+#chat-list li { padding: 12px 8px; border-bottom: 1px solid #eee; cursor: pointer; }
+#chat-list li.active { background: #dbeafe; }
+main { flex: 1; display: flex; flex-direction: column; }
+#messages { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+/* pre-wrap keeps new lines and tabs exactly as typed */
+.msg { max-width: 80%; padding: 8px; border-radius: 8px; background: white; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.mine { background: #bfdbfe; align-self: flex-end; }
+.msg.pending { opacity: 0.5; }
+.meta { font-size: 11px; color: #555; }
 .composer { display: flex; gap: 8px; padding: 8px; background: white; }
-.composer input { flex: 1; min-width: 0; }
+#back-btn { display: none; }
 
-/* phone: one thing at a time. app.js adds "in-chat" when a chat is opened */
-#conversation, #back-btn { display: none; }
-#chat-screen.in-chat #chat-list, #chat-screen.in-chat #new-group-btn, #chat-screen.in-chat #logout-btn { display: none; }
-#chat-screen.in-chat #conversation { display: flex; }
-#chat-screen.in-chat #back-btn { display: block; }
-
-@media (min-width: 700px) {
-  #chat-screen { grid-template-columns: 260px 1fr; }
-  header { grid-column: 1 / -1; }
-  #chat-screen.in-chat #chat-list { display: block; }
-  #chat-screen.in-chat #new-group-btn, #chat-screen.in-chat #logout-btn { display: inline-block; }
-  #conversation { display: flex; }
-  #chat-screen.in-chat #back-btn { display: none; }
+/* phone: show the list OR the open chat */
+@media (max-width: 700px) {
+  aside { width: 100%; }
+  .in-chat aside, #chat-screen:not(.in-chat) main { display: none; }
+  .in-chat #back-btn { display: inline; }
 }

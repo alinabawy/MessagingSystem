@@ -1,30 +1,17 @@
-# app.py - starts the server (run this file) and provides the live metrics.
-import logging
-import os
+# app.py - Start the server:  python server/app.py
+# Then open the printed address on every phone on the same Wi-Fi.
 import socket
 import time
-from datetime import timedelta
-
-from flask import Flask
 
 import database as db
-import protocol_socketio  # noqa: F401 - importing it registers protocol A's events
+import protocol_socketio  # noqa: F401  (importing it registers the Socket.IO events)
 from accounts import accounts
-from chat import socketio, stats
+from chat import app, socketio, stats
 from protocol_http import http_protocol
 
-CLIENT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "client")
-PORT = 5000
-WINDOW = 5  # seconds: rates are averaged over this long
-
-# Every file in client/ is served as-is, e.g. /style.css
-app = Flask(__name__, static_folder=CLIENT_DIR, static_url_path="")
-app.config["SECRET_KEY"] = "messaging-system-secret"  # signs the login cookie
-app.permanent_session_lifetime = timedelta(days=7)
-
-app.register_blueprint(accounts)       # register, log in, groups
-app.register_blueprint(http_protocol)  # protocol B
-socketio.init_app(app)                 # protocol A
+app.register_blueprint(accounts)
+app.register_blueprint(http_protocol)
+db.create_tables()
 
 
 @app.get("/")
@@ -37,40 +24,24 @@ def metrics_page():
     return app.send_static_file("metrics.html")
 
 
-@app.get("/api/metrics")
-def metrics():
+@app.get("/api/stats")
+def live_stats():
     now = time.time()
-    sockets = len(stats["sockets"])  # open Socket.IO connections
-    # HTTP has no open connection, so count users who polled in the last 5 s.
-    pollers = sum(1 for seen in list(stats["http_seen"].values()) if now - seen < WINDOW)
-    total = db.query("SELECT COUNT(*) AS n FROM messages")[0]["n"]
-    # CAST AS BLOB makes LENGTH count bytes instead of characters.
-    recent = db.query("SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(CAST(body AS BLOB))), 0) AS size "
-                      "FROM messages WHERE created_at > ?", (now - WINDOW,))[0]
+    stats["recent"] = [m for m in stats["recent"] if now - m[0] < 5]  # keep the last 5 s
+    http_users = [u for u, seen in stats["http_seen"].items() if now - seen < 5]
     return {
-        "socketio": sockets,
-        "http": pollers,
-        "connections": sockets + pollers,
-        "messages_per_s": recent["n"] / WINDOW,
-        "bytes_per_s": recent["size"] / WINDOW,
-        "total_messages": total,
+        "socket_connections": len(stats["sockets"]),
+        "http_connections": len(http_users),
+        "online_users": sorted(set(stats["sockets"].values()) | set(http_users)),
+        "messages_per_sec": len(stats["recent"]) / 5,
+        "bytes_per_sec": sum(size for _, size in stats["recent"]) / 5,
+        "total_messages": stats["total"],
     }
 
 
-def lan_ip():
-    """The laptop's address on the Wi-Fi, which the phones type in."""
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        try:
-            s.connect(("10.255.255.255", 1))  # sends nothing, only picks the network card
-            return s.getsockname()[0]
-        except OSError:
-            return "127.0.0.1"
-
-
 if __name__ == "__main__":
-    db.create_tables()
-    logging.getLogger("werkzeug").setLevel(logging.ERROR)  # don't print every poll
-    print(f"Chat:    http://{lan_ip()}:{PORT}")
-    print(f"Metrics: http://{lan_ip()}:{PORT}/metrics")
-    # 0.0.0.0 = accept connections from other devices, not only this laptop
-    socketio.run(app, host="0.0.0.0", port=PORT, allow_unsafe_werkzeug=True)
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.connect(("8.8.8.8", 80))  # sends nothing, just finds this laptop's Wi-Fi address
+    ip = s.getsockname()[0]
+    print(f"Chat:    http://{ip}:5000\nMetrics: http://{ip}:5000/metrics")
+    socketio.run(app, host="0.0.0.0", port=5000, allow_unsafe_werkzeug=True)
